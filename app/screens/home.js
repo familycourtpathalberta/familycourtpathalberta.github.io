@@ -1,0 +1,68 @@
+import { h, fmtDate, todayISO, statusChip, add } from '../dom.js';
+import { computePlan, routeTitle } from '../plan.js';
+import { buildRoadmap, currentStepIndex } from '../roadmap.js';
+import { eventTitle, countdown, outcomeLabel } from '../calendar.js';
+import { unlockPanel } from './case.js';
+
+export function renderHome({ store, go }) {
+  const s = store.getState();
+  const plan = computePlan(s.intake);
+  const steps = buildRoadmap(plan, s.intake, s.dates);
+  const done = s.progress.roadmap || {};
+  const cur = currentStepIndex(steps, done);
+  const started = s.intake.issues.length > 0;
+
+  const root = h('div', { class: 'screen' });
+
+  add(root, h('section', { class: 'hero' },
+    h('img', { src: './img/logo-320.jpg', alt: 'Family Court Path — ALBERTA. CLARITY · PATHWAY · ACTION. Your guide to Alberta Family court system.', class: 'hero-logo', width: 200, height: 200 }),
+    h('h1', {}, started ? 'Your path' : 'Family court, one step at a time')));
+
+  add(root, h('aside', { class: 'card card-safety', 'aria-label': 'Safety' },
+    h('p', {}, h('strong', {}, 'Are you safe? '), 'If you are in danger, call ', h('a', { href: 'tel:911' }, '911'), '. For family violence help 24/7, call or text ', h('a', { href: 'tel:310-1818' }, '310-1818'), '.'),
+    h('a', { href: '#safety', class: 'link-strong' }, 'Protection orders and help →')));
+
+  // Locked saved case
+  const lockedSlot = h('div');
+  add(root, lockedSlot);
+  if (!store.isSaved()) store.hasSavedCase().then(has => { if (has) add(lockedSlot, unlockPanel(store, () => go('home'))); });
+
+  // What do I need to do now?
+  const nowCard = h('section', { class: 'card card-now', 'aria-labelledby': 'now-h' },
+    h('h2', { id: 'now-h' }, 'What do I need to do now?'));
+  if (!started) {
+    add(nowCard, h('p', {}, 'Answer a few plain questions. We build your path as you go, and nothing is saved unless you choose.'),
+      h('a', { href: '#start', class: 'btn btn-primary' }, 'Start: tell us what’s happening'));
+  } else if (cur < steps.length) {
+    const st = steps[cur];
+    add(nowCard, h('p', { class: 'eyebrow' }, `Step ${cur + 1} of ${steps.length}`), h('p', { class: 'now-title' }, st.title));
+    if (st.date) add(nowCard, h('p', { class: 'big-date' }, fmtDate(st.date)));
+    add(nowCard, h('a', { href: '#path', class: 'btn btn-primary' }, `Go to step ${cur + 1}`));
+  } else {
+    add(nowCard, h('p', {}, 'You marked every step done. Keep your court dates and stamped forms in My case.'), h('a', { href: '#case', class: 'btn' }, 'Open my case'));
+  }
+  add(root, nowCard);
+
+  // What has happened in my case?
+  const happened = h('section', { class: 'card', 'aria-labelledby': 'hap-h' }, h('h2', { id: 'hap-h' }, 'What has happened in my case?'));
+  const doneSteps = steps.filter(x => done[x.id]);
+  const upcoming = s.dates.filter(d => d.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
+  if (!started && !s.dates.length && !s.notes.length) {
+    add(happened, h('p', { class: 'muted' }, 'Nothing yet. As you mark steps done and add court dates, they show up here.'));
+  } else {
+    const ul = h('ul', { class: 'plain' });
+    if (started) add(ul, h('li', {}, `You are working on: ${plan.map(routeTitle).join('; ')}.`));
+    doneSteps.forEach((x, i) => add(ul, h('li', {}, '✓ ', x.title)));
+    s.dates.filter(d => d.outcome).forEach(d => add(ul, h('li', {}, `Hearing ${fmtDate(d.date)}: `, h('strong', {}, outcomeLabel(d.outcome.type)))));
+    if (started && !doneSteps.length) add(ul, h('li', { class: 'muted' }, 'No steps done yet.'));
+    if (upcoming.length) add(ul, h('li', {}, 'Next date: ', h('strong', {}, eventTitle(upcoming[0])), ' — ', fmtDate(upcoming[0].date), ` (${countdown(upcoming[0].date, todayISO()).toLowerCase()})`));
+    if (s.notes.length) add(ul, h('li', {}, `${s.notes.length} note${s.notes.length === 1 ? '' : 's'} or document record${s.notes.length === 1 ? '' : 's'}.`));
+    add(happened, ul, h('a', { href: '#case', class: 'link-strong' }, 'Open my case →'));
+  }
+  add(root, happened);
+
+  if (started) add(root, h('p', { class: 'center' }, h('a', { href: '#start' }, 'Change my answers')));
+
+  add(root, h('p', { class: 'fine' }, 'This app gives legal information, not legal advice. It cannot represent you or promise a result. ', h('a', { href: '#about' }, 'About this app'), ' · ', h('a', { href: '#report' }, 'Report a problem')));
+  return root;
+}
