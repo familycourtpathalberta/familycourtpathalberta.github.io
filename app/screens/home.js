@@ -43,6 +43,9 @@ export function renderHome({ store, go }) {
   }
   add(root, nowCard);
 
+  // Floating welcome: how to use it + put it on the phone. Shown once per visit, closed with "I understand".
+  if (!welcomeShown) { welcomeShown = true; showWelcome(); }
+
   // What has happened in my case?
   const happened = h('section', { class: 'card', 'aria-labelledby': 'hap-h' }, h('h2', { id: 'hap-h' }, 'What has happened in my case?'));
   const doneSteps = steps.filter(x => done[x.id]);
@@ -63,6 +66,41 @@ export function renderHome({ store, go }) {
 
   if (started) add(root, h('p', { class: 'center' }, h('a', { href: '#start' }, 'Change my answers')));
 
-  add(root, h('p', { class: 'fine' }, 'This app gives legal information, not legal advice. It cannot represent you or promise a result. ', h('a', { href: '#about' }, 'About this app'), ' · ', h('a', { href: '#report' }, 'Report a problem')));
+  add(root, h('p', { class: 'fine' }, 'This app gives legal information, not legal advice. It cannot represent you or promise a result. ', h('a', { href: '#about' }, 'About this app'), ' · ', h('a', { href: '#report' }, 'Report a problem'), ' · ', h('a', { href: '#home', onclick: e => { e.preventDefault(); showWelcome(); } }, 'How to use this app')));
   return root;
+}
+
+// Kept in memory only: nothing about this visit is written to the phone (the app promises not to save anything unless asked).
+let welcomeShown = false;
+
+function showWelcome() {
+  if (document.querySelector('.welcome')) return;
+  if (!document.getElementById('welcome-css')) document.head.append(h('link', { id: 'welcome-css', rel: 'stylesheet', href: './app/welcome.css' }));
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const iosSteps = h('li', {}, h('strong', {}, 'iPhone or iPad: '), 'open this page in Safari → tap ', h('strong', {}, 'Share'), ' (the square with the arrow) → ', h('strong', {}, 'Add to Home Screen'), ' → ', h('strong', {}, 'Add'), '.');
+  const androidSteps = h('li', {}, h('strong', {}, 'Android: '), 'open this page in Chrome → tap ', h('strong', {}, '⋮'), ' (top right) → ', h('strong', {}, 'Add to Home screen'), ' or ', h('strong', {}, 'Install app'), '.');
+  const prev = document.activeElement;
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); if (prev && prev.focus) prev.focus(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const ok = h('button', { type: 'button', class: 'btn btn-primary btn-big', onclick: close }, 'I understand');
+  const box = h('div', { class: 'welcome-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'welcome-h' },
+    // Installing comes first; once it runs from the Home Screen, only the how-to shows.
+    standalone ? null : [
+      h('h2', { id: 'welcome-h' }, 'Put it on your phone like an app'),
+      h('p', {}, 'It opens from its own icon and works even without internet.'),
+      h('ul', { class: 'plain' }, ...(ios ? [iosSteps] : android ? [androidSteps] : [iosSteps, androidSteps]))],
+    standalone ? h('h2', { id: 'welcome-h' }, 'How to use this app') : h('h3', {}, 'How to use this app'),
+    h('ol', {},
+      h('li', {}, 'Tap ', h('strong', {}, 'Start'), ' and answer a few plain questions about your situation.'),
+      h('li', {}, 'Get your path: the forms you need (with links to the official ones), signing rules, steps before court, deadlines and court dates.'),
+      h('li', {}, 'Follow it one step at a time and mark each step done in ', h('strong', {}, 'What to do'), '.'),
+      h('li', {}, 'Optional: save your case with a passphrase. It stays encrypted on this phone. Nothing is sent anywhere.')),
+    ok);
+  const overlay = h('div', { class: 'welcome', onclick: e => { if (e.target === overlay) close(); } }, box);
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+  ok.focus({ preventScroll: true }); box.scrollTop = 0;
 }
