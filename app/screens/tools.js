@@ -131,6 +131,6 @@ export function renderTools({ sub }) {
   }
   add(root, h('h1', {}, 'Tools'), h('p', { class: 'lede' }, 'Quick calculators. Nothing you type here is saved.'),
     h('ul', { class: 'tool-list' }, TOOLS.map(([k, title, desc]) => h('li', {}, h('a', { href: '#tools-' + k, class: 'card tool' }, h('strong', {}, title), h('span', { class: 'hint' }, desc))))),
-    h('p', { class: 'center' }, h('a', { href: '#report' }, 'Something wrong? Report a problem')));
+    h('p', { class: 'center' }, h('a', { href: '#report', class: 'btn btn-report' }, '🐞 Report a problem or bug')));
   return root;
 }

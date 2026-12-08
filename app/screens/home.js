@@ -43,6 +43,14 @@ export function renderHome({ store, go }) {
   }
   add(root, nowCard);
 
+  // Always visible until it runs from the Home Screen: how to put it on the phone like an app.
+  if (!isStandalone()) {
+    add(root, h('section', { class: 'card card-install', 'aria-labelledby': 'inst-h' },
+      h('h2', { id: 'inst-h' }, '📲 Put this app on your phone'),
+      h('p', {}, 'It is free. It opens from its own icon, like any app, and works even without internet.'),
+      installSteps()));
+  }
+
   // Floating welcome: how to use it + put it on the phone. Shown once per visit, closed with "I understand".
   if (!welcomeShown) { welcomeShown = true; showWelcome(); }
 
@@ -66,6 +74,12 @@ export function renderHome({ store, go }) {
 
   if (started) add(root, h('p', { class: 'center' }, h('a', { href: '#start' }, 'Change my answers')));
 
+  // Report a problem: a real button, not only a small link.
+  add(root, h('section', { class: 'card card-report', 'aria-labelledby': 'rep-h' },
+    h('h2', { id: 'rep-h' }, 'Found a problem?'),
+    h('p', {}, 'Something not working, wrong information or hard to understand? Tell us. You see exactly what is sent before you send it.'),
+    h('a', { href: '#report', class: 'btn btn-report btn-big' }, '🐞 Report a problem or bug')));
+
   add(root, h('p', { class: 'fine' }, 'This app gives legal information, not legal advice. It cannot represent you or promise a result. ', h('a', { href: '#about' }, 'About this app'), ' · ', h('a', { href: '#report' }, 'Report a problem'), ' · ', h('a', { href: '#home', onclick: e => { e.preventDefault(); showWelcome(); } }, 'How to use this app')));
   return root;
 }
@@ -73,15 +87,34 @@ export function renderHome({ store, go }) {
 // Kept in memory only: nothing about this visit is written to the phone (the app promises not to save anything unless asked).
 let welcomeShown = false;
 
-function showWelcome() {
-  if (document.querySelector('.welcome')) return;
-  if (!document.getElementById('welcome-css')) document.head.append(h('link', { id: 'welcome-css', rel: 'stylesheet', href: './app/welcome.css' }));
-  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+
+// Step-by-step install instructions for the phone the person is using (both when we cannot tell).
+function installSteps() {
   const ua = navigator.userAgent || '';
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const android = /Android/.test(ua);
-  const iosSteps = h('li', {}, h('strong', {}, 'iPhone or iPad: '), 'open this page in Safari → tap ', h('strong', {}, 'Share'), ' (the square with the arrow) → ', h('strong', {}, 'Add to Home Screen'), ' → ', h('strong', {}, 'Add'), '.');
-  const androidSteps = h('li', {}, h('strong', {}, 'Android: '), 'open this page in Chrome → tap ', h('strong', {}, '⋮'), ' (top right) → ', h('strong', {}, 'Add to Home screen'), ' or ', h('strong', {}, 'Install app'), '.');
+  const iosBlock = h('div', { class: 'install-os' },
+    h('p', { class: 'eyebrow' }, 'iPhone or iPad'),
+    h('ol', {},
+      h('li', {}, 'Open this page in ', h('strong', {}, 'Safari'), '.'),
+      h('li', {}, 'Tap ', h('strong', {}, 'Share'), ' (the square with the arrow pointing up, at the bottom or top of the screen).'),
+      h('li', {}, 'Scroll down and tap ', h('strong', {}, 'Add to Home Screen'), '.'),
+      h('li', {}, 'Tap ', h('strong', {}, 'Add'), '. The “Court Path AB” icon appears on your Home Screen.')));
+  const androidBlock = h('div', { class: 'install-os' },
+    h('p', { class: 'eyebrow' }, 'Android'),
+    h('ol', {},
+      h('li', {}, 'Open this page in ', h('strong', {}, 'Chrome'), '.'),
+      h('li', {}, 'Tap ', h('strong', {}, '⋮'), ' (three dots, top right).'),
+      h('li', {}, 'Tap ', h('strong', {}, 'Install app'), ' or ', h('strong', {}, 'Add to Home screen'), '.'),
+      h('li', {}, 'Tap ', h('strong', {}, 'Install'), ' or ', h('strong', {}, 'Add'), '. The icon appears with your other apps.')));
+  return h('div', {}, ...(ios ? [iosBlock] : android ? [androidBlock] : [iosBlock, androidBlock]));
+}
+
+function showWelcome() {
+  if (document.querySelector('.welcome')) return;
+  if (!document.getElementById('welcome-css')) document.head.append(h('link', { id: 'welcome-css', rel: 'stylesheet', href: './app/welcome.css' }));
+  const standalone = isStandalone();
   const prev = document.activeElement;
   const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); if (prev && prev.focus) prev.focus(); };
   const onKey = e => { if (e.key === 'Escape') close(); };
@@ -91,7 +124,7 @@ function showWelcome() {
     standalone ? null : [
       h('h2', { id: 'welcome-h' }, 'Put it on your phone like an app'),
       h('p', {}, 'It opens from its own icon and works even without internet.'),
-      h('ul', { class: 'plain' }, ...(ios ? [iosSteps] : android ? [androidSteps] : [iosSteps, androidSteps]))],
+      installSteps()],
     standalone ? h('h2', { id: 'welcome-h' }, 'How to use this app') : h('h3', {}, 'How to use this app'),
     h('ol', {},
       h('li', {}, 'Tap ', h('strong', {}, 'Start'), ' and answer a few plain questions about your situation.'),

@@ -1,3 +1,3 @@
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 // Where bug reports go. The app never sends anything by itself: the person's own email app opens with the report filled in.
 export const REPORT_EMAIL = 'kontact@real-de-norsk.com';
